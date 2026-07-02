@@ -30,6 +30,7 @@ namespace ZPL_PRINTER
         {
             button1 = new Button();
             btnGuardarZpl = new Button();
+            btnCalibrar = new Button();
             cmbImpresoras = new ComboBox();
             cmbcopias = new ComboBox();
             label1 = new Label();
@@ -59,7 +60,17 @@ namespace ZPL_PRINTER
             btnGuardarZpl.Text = "Guardar ZPL";
             btnGuardarZpl.UseVisualStyleBackColor = true;
             btnGuardarZpl.Click += btnGuardarZpl_Click;
-            // 
+            //
+            // btnCalibrar
+            //
+            btnCalibrar.Location = new Point(356, 151);
+            btnCalibrar.Name = "btnCalibrar";
+            btnCalibrar.Size = new Size(110, 48);
+            btnCalibrar.TabIndex = 10;
+            btnCalibrar.Text = "Calibrar (~JC)";
+            btnCalibrar.UseVisualStyleBackColor = true;
+            btnCalibrar.Click += btnCalibrar_Click;
+            //
             // cmbImpresoras
             // 
             cmbImpresoras.FormattingEnabled = true;
@@ -134,6 +145,7 @@ namespace ZPL_PRINTER
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(601, 319);
+            Controls.Add(btnCalibrar);
             Controls.Add(btnGuardarZpl);
             Controls.Add(label4);
             Controls.Add(label3);
@@ -156,6 +168,7 @@ namespace ZPL_PRINTER
 
         private Button button1;
         private Button btnGuardarZpl;
+        private Button btnCalibrar;
         private ComboBox cmbImpresoras;
         private ComboBox cmbcopias;
         private Label label1;

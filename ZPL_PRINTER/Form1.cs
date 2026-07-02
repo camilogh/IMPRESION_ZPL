@@ -80,6 +80,32 @@ namespace ZPL_PRINTER
             }
         }
 
+        /// <summary>
+        /// Envía ~JC (calibración de medios) a la impresora seleccionada.
+        /// La impresora alimenta algunas etiquetas para sincronizar el sensor
+        /// de marca negra; usar tras cambiar el rollo o si el inicio de la
+        /// etiqueta queda descuadrado.
+        /// </summary>
+        private void btnCalibrar_Click(object sender, EventArgs e)
+        {
+            string printerName = cmbImpresoras.Text;
+            if (string.IsNullOrEmpty(printerName))
+            {
+                MessageBox.Show("Seleccione una impresora.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            try
+            {
+                SendStringToPrinter(printerName, "~JC\r\n");
+                MessageBox.Show("Comando de calibración (~JC) enviado.\nLa impresora alimentará algunas etiquetas para calibrar el sensor.", "Calibración", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error al calibrar: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
         private void btnGuardarZpl_Click(object sender, EventArgs e)
         {
             string zpl = GenerarZpl();

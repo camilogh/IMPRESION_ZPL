@@ -5,6 +5,11 @@ namespace ZPL_PRINTER
     /// <summary>
     /// Generador de ZPL según documentación Zebra.
     /// 203 DPI = 8 puntos/mm. Referencia: ZPL II Programming Guide.
+    ///
+    /// IMPORTANTE (Gainscha GS-2406T): la emulación ZPL de Gainscha no soporta
+    /// bien ^FT (posición por línea base) ni ^FB (bloque de texto con salto de
+    /// línea automático). Por eso aquí se usa únicamente ^FO (origen esquina
+    /// superior izquierda) y el salto de línea del nombre se calcula en C#.
     /// </summary>
     public static class ZplLabelGenerator
     {
@@ -17,7 +22,7 @@ namespace ZPL_PRINTER
 
         /// <summary>
         /// Genera el ZPL completo para una etiqueta de precio 70x40mm.
-        /// Diseño: nombre producto | precio | código barras | PLU | fecha.
+        /// Diseño: nombre producto | precio | unidad | código barras | PLU | fecha.
         /// </summary>
         public static string GenerarEtiquetaPrecio(
             int anchoMm,
@@ -30,38 +35,50 @@ namespace ZPL_PRINTER
             string codigoBarras,
             string plu)
         {
-            int pw = MmToDots(anchoMm);
-            int ll = MmToDots(altoMm);
+            int pw = MmToDots(anchoMm);   // 70mm -> 560 dots
+            int ll = MmToDots(altoMm);    // 40mm -> 320 dots
+            int margen = 16;
 
-            // Coordenadas en puntos (203 DPI). 70x40mm = 560x320 dots.
-            // Distribución según diseño: nombre | precio | gramo | código | PLU | fecha
+            // Nombre en máximo 2 líneas (salto de línea manual, sin ^FB)
+            var lineasNombre = PartirEnLineas(LimpiarZpl(nombreProducto), maxChars: 30, maxLineas: 2);
+
             var sb = new StringBuilder();
 
-            sb.Append("^XA");
-            sb.Append("^MNW");  // Media Web/Gap - etiquetas con espacio (crítico para ^LL)
+            // Envoltorio verificado en la GS-2406T: sin ^MN/^MMT y ^PQn,0,1,Y
+            // la emulación descarta el formato completo sin imprimir nada.
+            // ^MNM = sensado por MARCA NEGRA (el material es "etiqueta con marcas",
+            // igual que la preferencia usada en Bartender). Con ^MNW (gap) el
+            // contenido se corre hacia la parte inferior de la etiqueta.
+            sb.Append("^XA^MNM");
             sb.AppendFormat("^PW{0}^LL{1}^LH0,0^MMT^CI28", pw, ll);
 
-            // Nombre producto - Y=82 (10mm)
-            sb.AppendFormat("^FT20,82^A0N,42,41^FB{0},2,0,L^FD{1}^FS", pw - 40, EscaparZpl(nombreProducto));
+            // Nombre producto (franja amarilla superior) - hasta 2 líneas
+            int yNombre = 16;
+            foreach (var linea in lineasNombre)
+            {
+                sb.AppendFormat("^FO{0},{1}^A0N,40,30^FD{2}^FS", margen, yNombre, linea);
+                yNombre += 46;
+            }
 
-            // Precio principal - Y=220 (27.5mm)
-            sb.AppendFormat("^FT5,220^A0N,90,91^FB{0},1,23,C^FD{1}^FS", (int)(pw * 0.7), EscaparZpl(precio));
+            // Precio principal - grande, a la izquierda
+            sb.AppendFormat("^FO{0},140^A0N,80,76^FD{1}^FS", margen, LimpiarZpl(precio));
 
-            // Gramo / unidad - Y=160, 200
-            sb.AppendFormat("^FT{0},160^A0N,30,30^FB150,1,23,C^FD{1}^FS", pw - 160, EscaparZpl(unidadMedida));
-            sb.AppendFormat("^FT{0},200^A0N,30,30^FB150,1,23,C^FD{1}^FS", pw - 160, EscaparZpl(precioUnidad));
+            // Unidad de medida y precio por unidad - a la derecha
+            sb.AppendFormat("^FO410,142^A0N,32,30^FD{0}^FS", LimpiarZpl(unidadMedida));
+            sb.AppendFormat("^FO420,186^A0N,32,30^FD{0}^FS", LimpiarZpl(precioUnidad));
 
-            // Código de barras - Y=270
-            sb.Append("^BY3,3,39");
-            sb.AppendFormat("^FT30,270^BCN,,Y,N^FD{0}^FS", EscaparZpl(codigoBarras));
+            // Código de barras EAN-13 (^BE) con línea interpretativa.
+            // Se envían 12 dígitos; la impresora calcula el dígito de control.
+            sb.Append("^BY3,3,45");
+            sb.AppendFormat("^FO40,225^BEN,45,Y,N^FD{0}^FS", DatosEan13(codigoBarras));
 
-            // PLU - Y=260
-            sb.AppendFormat("^FT{0},260^A0N,30,30^FD{1}^FS", pw - 180, EscaparZpl(plu));
+            // PLU - derecha, a la altura del código de barras
+            sb.AppendFormat("^FO390,237^A0N,30,28^FD{0}^FS", LimpiarZpl(plu));
 
-            // Fecha - Y=295
-            sb.AppendFormat("^FT{0},295^A0N,18,17^FD{1:dd/MM/yy HH:mm}^FS", pw - 115, DateTime.Now);
+            // Fecha - esquina inferior derecha
+            sb.AppendFormat("^FO415,290^A0N,20,18^FD{0:dd/MM/yy HH:mm}^FS", DateTime.Now);
 
-            // Cantidad de copias
+            // Cantidad de copias (formato completo ^PQq,0,1,Y requerido por la GS-2406T)
             sb.AppendFormat("^PQ{0},0,1,Y^XZ", Math.Max(1, copias));
 
             return sb.ToString();
@@ -78,19 +95,68 @@ namespace ZPL_PRINTER
                 precio: "$ 187.850",
                 precioUnidad: "$ 5,9",
                 unidadMedida: "GRAMO",
-                codigoBarras: ">;7702002045787",
+                codigoBarras: "7702002045787",
                 plu: "PLU 0017292"
             );
         }
 
-        private static string EscaparZpl(string texto)
+        /// <summary>
+        /// Parte un texto en líneas por palabras, sin exceder maxChars por línea.
+        /// Si el texto no cabe en maxLineas, se trunca.
+        /// </summary>
+        private static List<string> PartirEnLineas(string texto, int maxChars, int maxLineas)
+        {
+            var lineas = new List<string>();
+            if (string.IsNullOrWhiteSpace(texto)) return lineas;
+
+            var actual = new StringBuilder();
+            foreach (var palabra in texto.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (actual.Length == 0)
+                {
+                    actual.Append(palabra.Length <= maxChars ? palabra : palabra[..maxChars]);
+                }
+                else if (actual.Length + 1 + palabra.Length <= maxChars)
+                {
+                    actual.Append(' ').Append(palabra);
+                }
+                else
+                {
+                    lineas.Add(actual.ToString());
+                    if (lineas.Count == maxLineas) return lineas;
+                    actual.Clear();
+                    actual.Append(palabra.Length <= maxChars ? palabra : palabra[..maxChars]);
+                }
+            }
+            if (actual.Length > 0 && lineas.Count < maxLineas) lineas.Add(actual.ToString());
+            return lineas;
+        }
+
+        /// <summary>
+        /// Elimina caracteres de control ZPL (^ y ~) del texto.
+        /// ZPL no usa escape con backslash: la forma segura es no enviarlos.
+        /// </summary>
+        private static string LimpiarZpl(string texto)
         {
             if (string.IsNullOrEmpty(texto)) return "";
-            return texto
-                .Replace("\\", "\\\\")
-                .Replace("^", "\\^")
-                .Replace("~", "\\~")
-                .Replace("_", "\\_");
+            return texto.Replace("^", "").Replace("~", "");
+        }
+
+        /// <summary>
+        /// Prepara el dato para EAN-13 (^BE): deja solo dígitos y toma los
+        /// primeros 12 (si viene el código completo de 13, se descarta el
+        /// dígito de control: la impresora lo recalcula).
+        /// No se usan códigos de invocación (&gt;;) porque la emulación
+        /// Gainscha no los soporta de forma fiable.
+        /// </summary>
+        private static string DatosEan13(string dato)
+        {
+            if (string.IsNullOrEmpty(dato)) return "";
+            var sb = new StringBuilder();
+            foreach (char c in dato)
+                if (char.IsDigit(c)) sb.Append(c);
+            string digitos = sb.ToString();
+            return digitos.Length > 12 ? digitos[..12] : digitos;
         }
     }
 }

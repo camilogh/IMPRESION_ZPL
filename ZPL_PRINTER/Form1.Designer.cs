@@ -1,4 +1,4 @@
-﻿namespace ZPL_PRINTER
+namespace ZPL_PRINTER
 {
     partial class Form1
     {
@@ -29,6 +29,7 @@
         private void InitializeComponent()
         {
             button1 = new Button();
+            btnGuardarZpl = new Button();
             cmbImpresoras = new ComboBox();
             cmbcopias = new ComboBox();
             label1 = new Label();
@@ -41,13 +42,23 @@
             // 
             // button1
             // 
-            button1.Location = new Point(153, 151);
+            button1.Location = new Point(104, 151);
             button1.Name = "button1";
             button1.Size = new Size(110, 48);
             button1.TabIndex = 0;
             button1.Text = "IMPRIMIR";
             button1.UseVisualStyleBackColor = true;
             button1.Click += button1_Click;
+            //
+            // btnGuardarZpl
+            //
+            btnGuardarZpl.Location = new Point(230, 151);
+            btnGuardarZpl.Name = "btnGuardarZpl";
+            btnGuardarZpl.Size = new Size(110, 48);
+            btnGuardarZpl.TabIndex = 9;
+            btnGuardarZpl.Text = "Guardar ZPL";
+            btnGuardarZpl.UseVisualStyleBackColor = true;
+            btnGuardarZpl.Click += btnGuardarZpl_Click;
             // 
             // cmbImpresoras
             // 
@@ -123,6 +134,7 @@
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(601, 319);
+            Controls.Add(btnGuardarZpl);
             Controls.Add(label4);
             Controls.Add(label3);
             Controls.Add(txtalto);
@@ -143,6 +155,7 @@
         #endregion
 
         private Button button1;
+        private Button btnGuardarZpl;
         private ComboBox cmbImpresoras;
         private ComboBox cmbcopias;
         private Label label1;

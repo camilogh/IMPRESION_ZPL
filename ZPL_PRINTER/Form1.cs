@@ -1,5 +1,6 @@
-﻿using System.Drawing.Printing;
+using System.Drawing.Printing;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace ZPL_PRINTER
 {
@@ -59,22 +60,19 @@ namespace ZPL_PRINTER
 
         private void button1_Click(object sender, EventArgs e)
         {
-            // 1. CONFIGURACIÓN
-            // IMPORTANTE: Reemplaza "NombreDeTuImpresoraGS2406T" con el nombre exacto de tu impresora 
-            // tal como aparece en "Dispositivos e impresoras" de Windows.
             string printerName = cmbImpresoras.Text;
+            if (string.IsNullOrEmpty(printerName))
+            {
+                MessageBox.Show("Seleccione una impresora.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-            // Ejemplo de etiqueta ZPL para 70x40mm
-            string zplData = ObtenerZplData("");
-            
+            string zpl = GenerarZpl();
 
-            // 3. ENVÍO DE DATOS
             try
             {
-                // Llama a la función para enviar los datos ZPL brutos a la impresora
-                SendStringToPrinter(printerName, zplData);
-                Close();
-                //MessageBox.Show("Comando ZPL enviado con éxito a la impresora.", "Impresión Exitosa", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                SendStringToPrinter(printerName, zpl);
+                MessageBox.Show("Impresión enviada correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
@@ -82,60 +80,30 @@ namespace ZPL_PRINTER
             }
         }
 
-        private string ObtenerZplData(string tipo)
+        private void btnGuardarZpl_Click(object sender, EventArgs e)
         {
-            // CÓDIGO ZPL PARA LA ETIQUETA 70x40mm
-            // ZPL (Zebra Programming Language) es un lenguaje basado en comandos.
-            // Asumiendo 8 puntos por mm (203 DPI, común en impresoras térmicas).
-            // 70mm * 8 = 560 puntos de ancho
-            // 40mm * 8 = 320 puntos de alto
+            string zpl = GenerarZpl();
+            using var saveDialog = new SaveFileDialog
+            {
+                Filter = "Archivo ZPL (*.zpl)|*.zpl|Todos (*.*)|*.*",
+                FileName = $"etiqueta_70x40_{DateTime.Now:yyyyMMdd_HHmmss}.zpl",
+                DefaultExt = ".zpl"
+            };
+            if (saveDialog.ShowDialog() == DialogResult.OK)
+            {
+                File.WriteAllText(saveDialog.FileName, zpl, Encoding.UTF8);
+                MessageBox.Show($"ZPL guardado en:\n{saveDialog.FileName}\n\nPuede enviarlo a la impresora con GoDoctor o probar en labelary.com", "Guardado", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
 
-            /*
-            ^LT-18 
-            ^LH0,0
-            
-            ^FT59,82 // Posición inicial X=59, Y=82
-            ^A0N,49,48 // TAMAÑO DE FUENTE: 49 alto, 48 ancho
-            ^FB441,3,0,L // FIELD BLOCK: Ancho 441, 3 líneas máx., Sin sangría, Justificación Izquierda (L)
-             */
-            int anchoEtiqueta = 560;
-            int altoEtiqueta = 320;
+        private string GenerarZpl()
+        {
+            int anchoMm = 70, altoMm = 40, copias = 1;
+            if (int.TryParse(txtancho.Text, out int w) && w > 0) anchoMm = w;
+            if (int.TryParse(txtalto.Text, out int h) && h > 0) altoMm = h;
+            if (int.TryParse(cmbcopias.Text, out int c) && c > 0) copias = c;
 
-            Int32.TryParse(cmbcopias.Text, out int copias);
-            Int32.TryParse(txtancho.Text, out anchoEtiqueta);
-            Int32.TryParse(txtalto.Text, out altoEtiqueta);
-
-            string data = $@"
-                ^XA
-                ^MMT
-                ^PW{anchoEtiqueta}
-                ^LL{altoEtiqueta}
-
-                // NOMBRE DE PRODUCTO
-                ^FT20,82^A0N,42,41^FB520,2,0,L^FH\^CI28^FDTEXTOS MUY LARGO QUE NECESITA SALTO DE LINEA X 750^FS^CI27
-
-                // PRECIO
-                ^FT5,220^A0N,90,91^FB390,1,23,C^FH\^CI28^FD$ 187.850^FS^CI27
-
-                // PRECIO POR UNIDAD DE MEDIDA (PUM)
-                ^FT400,160^A0N,30,30^FB150,1,23,C^FH\^CI28^FDGRAMO^FS^CI27
-                ^FT400,200^A0N,30,30^FB150,1,23,C^FH\^CI28^FD$ 5,9^FS^CI27
-
-                // CÓDIGO DE BARRAS EAN-13
-                ^BY3,3,39^FT30,270^BCN,,Y,N
-                ^FH\^FD>;7702002045787^FS
-
-                // PLU
-                ^FT380,260^A0N,30,30^FH\^CI28^FDPLU 0017292^FS^CI27
-
-                // FECHA Y HORA DE IMPRESIÓN
-                ^FT445,295^A0N,18,17^FH\^CI28^FD{DateTime.Now:dd/MM/yy HH:mm}^FS^CI27
-
-                ^PQ{copias},0,1,N
-                ^XZ
-                ";
-
-            return data;
+            return ZplLabelGenerator.GenerarEtiquetaDemo(anchoMm, altoMm, copias);
         }
 
 
